@@ -1,0 +1,14 @@
+# ninja log v6
+38	7650	8179861408980916	CMakeFiles/EmbroideryStudio.dir/designcanvas.cpp.obj	2f74c5ac12ef758c
+137	2213	8179945195749304	EmbroideryStudio_autogen/timestamp	43cc73000b5265d9
+52	6269	8179946714414589	CMakeFiles/EmbroideryStudio.dir/mainwindow.cpp.obj	eeb7d92841c2dca5
+28	4577	8179946714175220	CMakeFiles/EmbroideryStudio.dir/EmbroideryStudio_autogen/mocs_compilation.cpp.obj	124dd796c0e67fcf
+137	2213	8179945195749304	EmbroideryStudio_autogen/mocs_compilation.cpp	43cc73000b5265d9
+40	4567	8179946714294904	CMakeFiles/EmbroideryStudio.dir/main.cpp.obj	795f5aa9c187e6d5
+137	2213	8179945195749304	D:/appdevelopment/EmbroideryStudio/build/Desktop_Qt_6_12_1_MinGW_64_bit_Debug/EmbroideryStudio_autogen/mocs_compilation.cpp	43cc73000b5265d9
+137	2213	8179945195749304	D:/appdevelopment/EmbroideryStudio/build/Desktop_Qt_6_12_1_MinGW_64_bit_Debug/EmbroideryStudio_autogen/timestamp	43cc73000b5265d9
+6269	7022	8179946776585486	EmbroideryStudio.exe	1d1bfca11840c596
+1651	7884	8179805642700816	CMakeFiles/EmbroideryStudio.dir/logindialog.cpp.obj	b2b97537f1119b34
+15	1630	8179833675093381	build.ninja	27ded74e157bc479
+43	5729	8179871740614900	CMakeFiles/EmbroideryStudio.dir/embroideryobject.cpp.obj	821abafe1b86a579
+53	5903	8179871740724614	CMakeFiles/EmbroideryStudio.dir/stitchengine.cpp.obj	896c0f8e1438b51e

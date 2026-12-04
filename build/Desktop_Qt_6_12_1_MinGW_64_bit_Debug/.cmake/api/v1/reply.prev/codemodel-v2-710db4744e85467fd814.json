@@ -1,0 +1,79 @@
+{
+	"configurations" : 
+	[
+		{
+			"directories" : 
+			[
+				{
+					"build" : ".",
+					"hasInstallRule" : true,
+					"jsonFile" : "directory-.-Debug-059647e262abf6484922.json",
+					"minimumCMakeVersion" : 
+					{
+						"string" : "3.16"
+					},
+					"projectIndex" : 0,
+					"source" : ".",
+					"targetIndexes" : 
+					[
+						0,
+						1,
+						2
+					]
+				}
+			],
+			"name" : "Debug",
+			"projects" : 
+			[
+				{
+					"directoryIndexes" : 
+					[
+						0
+					],
+					"name" : "EmbroideryStudio",
+					"targetIndexes" : 
+					[
+						0,
+						1,
+						2
+					]
+				}
+			],
+			"targets" : 
+			[
+				{
+					"directoryIndex" : 0,
+					"id" : "EmbroideryStudio::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-EmbroideryStudio-Debug-e1121f8f16e6bfefbed2.json",
+					"name" : "EmbroideryStudio",
+					"projectIndex" : 0
+				},
+				{
+					"directoryIndex" : 0,
+					"id" : "EmbroideryStudio_autogen::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-EmbroideryStudio_autogen-Debug-533d30b773a093923ae4.json",
+					"name" : "EmbroideryStudio_autogen",
+					"projectIndex" : 0
+				},
+				{
+					"directoryIndex" : 0,
+					"id" : "EmbroideryStudio_autogen_timestamp_deps::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-EmbroideryStudio_autogen_timestamp_deps-Debug-c5e0d41e5d443fa203d1.json",
+					"name" : "EmbroideryStudio_autogen_timestamp_deps",
+					"projectIndex" : 0
+				}
+			]
+		}
+	],
+	"kind" : "codemodel",
+	"paths" : 
+	{
+		"build" : "D:/appdevelopment/EmbroideryStudio/build/Desktop_Qt_6_12_1_MinGW_64_bit_Debug",
+		"source" : "D:/appdevelopment/EmbroideryStudio"
+	},
+	"version" : 
+	{
+		"major" : 2,
+		"minor" : 7
+	}
+}
