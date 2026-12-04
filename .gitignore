@@ -1,0 +1,25 @@
+# Build directories
+build/
+cmake-build-*/
+
+# Qt generated files
+*.pro.user
+*.pro.user.*
+.qmake.stash
+Makefile
+moc_*.cpp
+ui_*.h
+qrc_*.cpp
+
+# Compiled files
+*.o
+*.obj
+*.exe
+*.dll
+*.so
+*.a
+*.lib
+
+# IDE files
+.idea/
+.vscode/
