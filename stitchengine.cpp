@@ -8,11 +8,13 @@
 #include <QPen>
 #include <QtMath>
 #include <cmath>
+#include <limits>
 
 namespace
 {
 constexpr int RunningPreviewRole = 0x1001;
 constexpr int FillPreviewRole = 0x1002;
+constexpr int SatinPreviewRole = 0x1003;
 
 QPointF pointAtDistance(
     const QVector<QPointF> &boundary,
@@ -180,10 +182,84 @@ QVector<QLineF> StitchEngine::generateRunningOutline(
     return stitches;
 }
 
+QVector<QLineF> StitchEngine::generateSatinOutline(
+    const EmbroideryObject &object,
+    qreal maximumStitchLength,
+    qreal satinWidth
+    )
+{
+    QVector<QLineF> stitches;
+    const qreal width = object.size.width();
+    const qreal height = object.size.height();
+    if (width <= 0.0 || height <= 0.0 || maximumStitchLength <= 0.0)
+        return stitches;
+
+    QVector<QPointF> boundary;
+    if (object.shapeType == EmbroideryObject::ShapeType::Rectangle)
+    {
+        boundary = {
+            QPointF(0.0, 0.0), QPointF(width, 0.0),
+            QPointF(width, height), QPointF(0.0, height),
+            QPointF(0.0, 0.0)
+        };
+    }
+    else
+    {
+        constexpr int sampleCount = 720;
+        const QPointF center(width / 2.0, height / 2.0);
+        boundary.reserve(sampleCount + 1);
+        for (int i = 0; i <= sampleCount; ++i)
+        {
+            constexpr qreal pi = 3.14159265358979323846;
+            const qreal angle = (2.0 * pi * i) / sampleCount;
+            boundary.append(QPointF(
+                center.x() + (width / 2.0) * qCos(angle),
+                center.y() + (height / 2.0) * qSin(angle)));
+        }
+    }
+
+    qreal perimeter = 0.0;
+    for (int i = 1; i < boundary.size(); ++i)
+        perimeter += QLineF(boundary[i - 1], boundary[i]).length();
+    if (perimeter <= 0.0)
+        return stitches;
+
+    const int count = qMax(1, qCeil(perimeter / maximumStitchLength));
+    const qreal pitch = perimeter / count;
+    const qreal effectiveSatinWidth = qMin(
+        qMax(0.1, satinWidth), qMin(width, height) * 0.4);
+    const QPointF center(width / 2.0, height / 2.0);
+    stitches.reserve(count);
+
+    for (int i = 0; i < count; ++i)
+    {
+        const qreal distance = (i + 0.5) * pitch;
+        const QPointF edge = pointAtDistance(boundary, distance, perimeter);
+        const QPointF before = pointAtDistance(
+            boundary, distance - pitch * 0.25, perimeter);
+        const QPointF after = pointAtDistance(
+            boundary, distance + pitch * 0.25, perimeter);
+        QPointF tangent = after - before;
+        const qreal tangentLength = std::hypot(tangent.x(), tangent.y());
+        if (tangentLength <= 0.0)
+            continue;
+
+        tangent /= tangentLength;
+        QPointF inward(-tangent.y(), tangent.x());
+        if (QPointF::dotProduct(inward, center - edge) < 0.0)
+            inward = -inward;
+
+        stitches.append(QLineF(edge, edge + inward * effectiveSatinWidth));
+    }
+
+    return stitches;
+}
+
 QVector<QLineF> StitchEngine::generateFill(
     const EmbroideryObject &object,
     qreal rowSpacing,
-    qreal maximumStitchLength
+    qreal maximumStitchLength,
+    qreal angleDegrees
     )
 {
     QVector<QLineF> stitches;
@@ -195,31 +271,92 @@ QVector<QLineF> StitchEngine::generateFill(
         return stitches;
     }
 
-    const int rowCount = qMax(1, qCeil(height / rowSpacing));
+    const qreal radians = qDegreesToRadians(angleDegrees);
+    const QPointF direction(qCos(radians), qSin(radians));
+    const QPointF normal(-direction.y(), direction.x());
+    const QPointF center(width / 2.0, height / 2.0);
+    const qreal halfWidth = qMax(0.0, width / 2.0 - 0.5);
+    const qreal halfHeight = qMax(0.0, height / 2.0 - 0.5);
 
-    const auto rowLineAt = [&](int row, int rows)
+    qreal halfSpan = 0.0;
+    qreal radiusX = halfWidth;
+    qreal radiusY = halfHeight;
+    if (object.shapeType == EmbroideryObject::ShapeType::Ellipse)
     {
-        const qreal spacing = height / rows;
-        const qreal y = spacing * (row + 0.5);
-        qreal left = 0.5;
-        qreal right = width - 0.5;
+        halfSpan = qSqrt(qPow(radiusX * normal.x(), 2.0) +
+                         qPow(radiusY * normal.y(), 2.0));
+    }
+    else
+    {
+        halfSpan = qAbs(normal.x()) * halfWidth +
+                   qAbs(normal.y()) * halfHeight;
+    }
 
-        if (object.shapeType == EmbroideryObject::ShapeType::Ellipse)
-        {
-            const qreal centerY = height / 2.0;
-            const qreal normalizedY = (y - centerY) / centerY;
-            const qreal halfWidth = (width / 2.0) *
-                qSqrt(qMax(0.0, 1.0 - normalizedY * normalizedY));
-            left = width / 2.0 - halfWidth;
-            right = width / 2.0 + halfWidth;
-        }
+    if (halfSpan <= 0.0)
+        return stitches;
 
-        return QLineF(QPointF(left, y), QPointF(right, y));
+    const qreal totalSpan = halfSpan * 2.0;
+    const int rowCount = qMax(1, qCeil(totalSpan / rowSpacing));
+    const qreal actualSpacing = totalSpan / rowCount;
+    const qreal infinity = std::numeric_limits<qreal>::infinity();
+
+    const auto clipAxis = [](qreal base, qreal directionComponent,
+                             qreal minimum, qreal maximum,
+                             qreal &start, qreal &end)
+    {
+        if (qAbs(directionComponent) < 1e-9)
+            return base >= minimum && base <= maximum;
+
+        qreal first = (minimum - base) / directionComponent;
+        qreal last = (maximum - base) / directionComponent;
+        if (first > last)
+            qSwap(first, last);
+        start = qMax(start, first);
+        end = qMin(end, last);
+        return start <= end;
     };
 
     for (int row = 0; row < rowCount; ++row)
     {
-        const QLineF line = rowLineAt(row, rowCount);
+        const qreal offset = -halfSpan + actualSpacing * (row + 0.5);
+        const QPointF rowOffset = normal * offset;
+        qreal start = -infinity;
+        qreal end = infinity;
+
+        if (object.shapeType == EmbroideryObject::ShapeType::Rectangle)
+        {
+            const QPointF base = center + rowOffset;
+            if (!clipAxis(base.x(), direction.x(), 0.5, width - 0.5,
+                          start, end) ||
+                !clipAxis(base.y(), direction.y(), 0.5, height - 0.5,
+                          start, end))
+            {
+                continue;
+            }
+        }
+        else
+        {
+            const qreal rx = qMax(radiusX, 0.001);
+            const qreal ry = qMax(radiusY, 0.001);
+            const qreal inverseRx2 = 1.0 / (rx * rx);
+            const qreal inverseRy2 = 1.0 / (ry * ry);
+            const qreal a = direction.x() * direction.x() * inverseRx2 +
+                            direction.y() * direction.y() * inverseRy2;
+            const qreal b = rowOffset.x() * direction.x() * inverseRx2 +
+                            rowOffset.y() * direction.y() * inverseRy2;
+            const qreal c = rowOffset.x() * rowOffset.x() * inverseRx2 +
+                            rowOffset.y() * rowOffset.y() * inverseRy2;
+            const qreal discriminant = b * b - a * (c - 1.0);
+            if (discriminant < 0.0 || a <= 0.0)
+                continue;
+
+            const qreal root = qSqrt(discriminant);
+            start = (-b - root) / a;
+            end = (-b + root) / a;
+        }
+
+        QLineF line(center + rowOffset + direction * start,
+                    center + rowOffset + direction * end);
         if (row % 2 == 0)
         {
             appendRunningLine(stitches, line, maximumStitchLength);
@@ -244,7 +381,7 @@ void StitchEngine::updatePreview(
 
     QPen outline(object.outlineColor);
     outline.setWidthF(object.outlineWidth);
-    if (!object.runningStitches.isEmpty())
+    if (!object.runningStitches.isEmpty() || !object.satinStitches.isEmpty())
         outline = QPen(Qt::NoPen);
 
     if (auto *rect = dynamic_cast<QGraphicsRectItem *>(item))
@@ -254,6 +391,8 @@ void StitchEngine::updatePreview(
 
     applyPreview(item, RunningPreviewRole,
                  object.runningStitches, object.threadColor);
+    applyPreview(item, SatinPreviewRole,
+                 object.satinStitches, object.threadColor);
     applyPreview(item, FillPreviewRole,
                  object.fillStitches, object.threadColor);
 }

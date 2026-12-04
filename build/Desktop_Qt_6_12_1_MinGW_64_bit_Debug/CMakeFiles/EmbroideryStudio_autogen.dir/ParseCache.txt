@@ -2,6 +2,7 @@
 D:/appdevelopment/EmbroideryStudio/designcanvas.h
 D:/appdevelopment/EmbroideryStudio/mainwindow.h
  mmc:Q_OBJECT
+ mdp:C:/Qt/6.12.1/mingw_64/include/QtCore/QString
  mdp:C:/Qt/6.12.1/mingw_64/include/QtCore/q17memory.h
  mdp:C:/Qt/6.12.1/mingw_64/include/QtCore/q20bit.h
  mdp:C:/Qt/6.12.1/mingw_64/include/QtCore/q20functional.h
@@ -390,11 +391,11 @@ D:/appdevelopment/EmbroideryStudio/mainwindow.h
  mdp:C:/Qt/Tools/mingw1510_64/x86_64-w64-mingw32/include/wchar.h
  mdp:D:/appdevelopment/EmbroideryStudio/build/Desktop_Qt_6_12_1_MinGW_64_bit_Debug/EmbroideryStudio_autogen/moc_predefs.h
  mdp:D:/appdevelopment/EmbroideryStudio/mainwindow.h
-D:/appdevelopment/EmbroideryStudio/designcanvas.cpp
 D:/appdevelopment/EmbroideryStudio/embroideryobject.h
-D:/appdevelopment/EmbroideryStudio/main.cpp
+D:/appdevelopment/EmbroideryStudio/designcanvas.cpp
 D:/appdevelopment/EmbroideryStudio/mainwindow.cpp
  uic:ui_mainwindow.h
+D:/appdevelopment/EmbroideryStudio/main.cpp
 D:/appdevelopment/EmbroideryStudio/logindialog.h
  mmc:Q_OBJECT
  mdp:C:/Qt/6.12.1/mingw_64/include/QtCore/q17memory.h
@@ -788,3 +789,5 @@ D:/appdevelopment/EmbroideryStudio/logindialog.cpp
 D:/appdevelopment/EmbroideryStudio/embroideryobject.cpp
 D:/appdevelopment/EmbroideryStudio/stitchengine.h
 D:/appdevelopment/EmbroideryStudio/stitchengine.cpp
+D:/appdevelopment/EmbroideryStudio/dstexporter.h
+D:/appdevelopment/EmbroideryStudio/dstexporter.cpp

@@ -3,6 +3,7 @@
 #define MAINWINDOW_H
 
 #include <QMainWindow>
+#include <QString>
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -17,6 +18,9 @@ class QGraphicsItem;
 class QUndoStack;
 class QUndoView;
 class QPushButton;
+class QComboBox;
+class QLabel;
+class QCloseEvent;
 
 class MainWindow : public QMainWindow
 {
@@ -25,6 +29,9 @@ class MainWindow : public QMainWindow
 public:
     explicit MainWindow(QWidget *parent = nullptr);
     ~MainWindow() override;
+
+protected:
+    void closeEvent(QCloseEvent *event) override;
 
 private:
     Ui::MainWindow *ui = nullptr;
@@ -37,13 +44,18 @@ private:
     QDoubleSpinBox *heightInput = nullptr;
     QDoubleSpinBox *rotationInput = nullptr;
     QDoubleSpinBox *runningStitchLengthInput = nullptr;
+    QDoubleSpinBox *satinWidthInput = nullptr;
     QDoubleSpinBox *fillStitchLengthInput = nullptr;
     QDoubleSpinBox *fillRowSpacingInput = nullptr;
+    QDoubleSpinBox *fillAngleInput = nullptr;
     QPushButton *threadColorButton = nullptr;
+    QComboBox *stitchTypeInput = nullptr;
+    QLabel *stitchSummaryLabel = nullptr;
 
     // Object manager and history
     QListWidget *objectsList = nullptr;
     QUndoStack *undoStack = nullptr;
+    QString currentFilePath;
 
     // Prevent unwanted signal loops
     bool updatingProperties = false;
@@ -54,6 +66,10 @@ private:
     void createPropertiesPanel();
     void createStitchSettingsPanel();
     void createObjectActions();
+    void createFileActions();
+    bool saveDesignToPath(const QString &path);
+    bool confirmDiscardChanges();
+    void updateWindowTitle();
 
     // Object synchronization
     void updatePropertiesPanel();
@@ -61,13 +77,20 @@ private:
     void applyProperties();
     void applyStitchSettings();
     void chooseThreadColor();
+    void applyStitchType(int index);
     void refreshObjectsList();
 
     // Object operations
     void deleteSelectedObject();
+    void renameSelectedObject();
     void duplicateSelectedObject();
     void generateRunningStitches();
     void generateFillStitches();
+    void saveDesign();
+    void saveDesignAs();
+    void newDesign();
+    void openDesign();
+    void exportDst();
 };
 
 #endif // MAINWINDOW_H

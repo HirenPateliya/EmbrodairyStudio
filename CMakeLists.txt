@@ -17,6 +17,8 @@ qt_add_executable(EmbroideryStudio
     embroideryobject.cpp
     stitchengine.h
     stitchengine.cpp
+    dstexporter.h
+    dstexporter.cpp
 )
 
 target_link_libraries(EmbroideryStudio

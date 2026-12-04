@@ -4,6 +4,7 @@
 #include "designcanvas.h"
 #include "embroideryobject.h"
 #include "stitchengine.h"
+#include "dstexporter.h"
 
 #include <QDockWidget>
 #include <QListWidget>
@@ -13,7 +14,23 @@
 #include <QAction>
 #include <QActionGroup>
 #include <QDoubleSpinBox>
+#include <QComboBox>
 #include <QColorDialog>
+#include <QInputDialog>
+#include <QLineEdit>
+#include <QFileDialog>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QSaveFile>
+#include <QCloseEvent>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonParseError>
+#include <QMenu>
+#include <QMenuBar>
+#include <QMessageBox>
 #include <QFormLayout>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -22,6 +39,8 @@
 #include <QGraphicsItem>
 #include <QGraphicsRectItem>
 #include <QGraphicsEllipseItem>
+#include <QPen>
+#include <cmath>
 #include <QSignalBlocker>
 #include <QList>
 #include <QGraphicsItem>
@@ -269,6 +288,10 @@ MainWindow::MainWindow(QWidget *parent)
 
     undoStack = new QUndoStack(this);
     canvas->setUndoStack(undoStack);
+    createFileActions();
+    connect(undoStack, &QUndoStack::cleanChanged,
+            this, &MainWindow::updateWindowTitle);
+    updateWindowTitle();
 
     connect(
         undoStack,
@@ -362,6 +385,14 @@ MainWindow::MainWindow(QWidget *parent)
 MainWindow::~MainWindow()
 {
     delete ui;
+}
+
+void MainWindow::closeEvent(QCloseEvent *event)
+{
+    if (confirmDiscardChanges())
+        event->accept();
+    else
+        event->ignore();
 }
 
 void MainWindow::createPanels()
@@ -459,9 +490,22 @@ void MainWindow::createStitchSettingsPanel()
     auto *layout = new QFormLayout(container);
 
     runningStitchLengthInput = new QDoubleSpinBox();
+    satinWidthInput = new QDoubleSpinBox();
     fillStitchLengthInput = new QDoubleSpinBox();
     fillRowSpacingInput = new QDoubleSpinBox();
+    fillAngleInput = new QDoubleSpinBox();
     threadColorButton = new QPushButton("Choose Thread Color...");
+    stitchTypeInput = new QComboBox();
+    stitchSummaryLabel = new QLabel();
+    stitchSummaryLabel->setWordWrap(true);
+    stitchTypeInput->addItem(
+        "Unassigned", static_cast<int>(EmbroideryObject::StitchType::Unassigned));
+    stitchTypeInput->addItem(
+        "Running", static_cast<int>(EmbroideryObject::StitchType::Running));
+    stitchTypeInput->addItem(
+        "Fill", static_cast<int>(EmbroideryObject::StitchType::Fill));
+    stitchTypeInput->addItem(
+        "Satin", static_cast<int>(EmbroideryObject::StitchType::Satin));
 
     const auto configureSetting = [](QDoubleSpinBox *input, qreal maximum)
     {
@@ -473,18 +517,30 @@ void MainWindow::createStitchSettingsPanel()
     };
 
     configureSetting(runningStitchLengthInput, 20.0);
+    configureSetting(satinWidthInput, 20.0);
     configureSetting(fillStitchLengthInput, 20.0);
     configureSetting(fillRowSpacingInput, 100000.0);
+    fillAngleInput->setRange(0.0, 180.0);
+    fillAngleInput->setDecimals(1);
+    fillAngleInput->setSingleStep(5.0);
+    fillAngleInput->setSuffix("°");
 
-    layout->addRow("Running stitch length:", runningStitchLengthInput);
+    layout->addRow("Running/Satin spacing:", runningStitchLengthInput);
+    layout->addRow("Satin width:", satinWidthInput);
     layout->addRow("Fill stitch length:", fillStitchLengthInput);
     layout->addRow("Fill row spacing:", fillRowSpacingInput);
+    layout->addRow("Fill angle:", fillAngleInput);
+    layout->addRow("Stitch type:", stitchTypeInput);
     layout->addRow("Thread color:", threadColorButton);
     layout->addRow(new QLabel(
-        "Edit a setting to update the selected object's stitches."));
+        "Changing type updates its stitch preview. Stitch previews "
+        "can coexist."));
+    layout->addRow("Stitch count:", stitchSummaryLabel);
 
     connect(runningStitchLengthInput,
             &QDoubleSpinBox::editingFinished,
+            this, &MainWindow::applyStitchSettings);
+    connect(satinWidthInput, &QDoubleSpinBox::editingFinished,
             this, &MainWindow::applyStitchSettings);
     connect(fillStitchLengthInput,
             &QDoubleSpinBox::editingFinished,
@@ -492,11 +548,17 @@ void MainWindow::createStitchSettingsPanel()
     connect(fillRowSpacingInput,
             &QDoubleSpinBox::editingFinished,
             this, &MainWindow::applyStitchSettings);
+    connect(fillAngleInput, &QDoubleSpinBox::editingFinished,
+            this, &MainWindow::applyStitchSettings);
     connect(threadColorButton, &QPushButton::clicked,
             this, &MainWindow::chooseThreadColor);
+    connect(stitchTypeInput,
+            QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, &MainWindow::applyStitchType);
 
     settingsDock->setWidget(container);
     addDockWidget(Qt::RightDockWidgetArea, settingsDock);
+    updateStitchSettingsPanel();
 }
 
 void MainWindow::updateStitchSettingsPanel()
@@ -506,27 +568,75 @@ void MainWindow::updateStitchSettingsPanel()
 
     const QList<QGraphicsItem *> selected =
         canvas->scene()->selectedItems();
-    const bool hasSingleSelection = selected.size() == 1;
+    qint64 designTotal = 0;
+    int objectCount = 0;
+    EmbroideryObject selectedObject;
+    bool hasSingleSelection = selected.size() == 1;
+    if (hasSingleSelection)
+        selectedObject = EmbroideryObject::capture(selected.first());
+
+    for (QGraphicsItem *item : canvas->scene()->items())
+    {
+        if (!item->data(0).isValid())
+            continue;
+
+        const EmbroideryObject object = EmbroideryObject::capture(item);
+        designTotal += object.runningStitches.size();
+        designTotal += object.satinStitches.size();
+        designTotal += object.fillStitches.size();
+        ++objectCount;
+    }
+
+    if (hasSingleSelection)
+    {
+        const qint64 objectTotal =
+            qint64(selectedObject.runningStitches.size()) +
+            selectedObject.satinStitches.size() +
+            selectedObject.fillStitches.size();
+        stitchSummaryLabel->setText(
+            QString("Selected: Running %1, Satin %2, Fill %3, Total %4\n"
+                    "Design total: %5 stitches across %6 objects")
+                .arg(selectedObject.runningStitches.size())
+                .arg(selectedObject.satinStitches.size())
+                .arg(selectedObject.fillStitches.size())
+                .arg(objectTotal)
+                .arg(designTotal)
+                .arg(objectCount));
+    }
+    else
+    {
+        stitchSummaryLabel->setText(
+            QString("Design total: %1 stitches across %2 objects\n"
+                    "Select one object to see its stitch counts.")
+                .arg(designTotal)
+                .arg(objectCount));
+    }
+
     threadColorButton->setEnabled(hasSingleSelection);
+    stitchTypeInput->setEnabled(hasSingleSelection);
     if (!hasSingleSelection)
         return;
 
-    const EmbroideryObject object =
-        EmbroideryObject::capture(selected.first());
+    const EmbroideryObject &object = selectedObject;
+    const QSignalBlocker blockStitchType(stitchTypeInput);
+    const int stitchTypeIndex = stitchTypeInput->findData(
+        static_cast<int>(object.stitchType));
+    stitchTypeInput->setCurrentIndex(stitchTypeIndex);
     threadColorButton->setText(object.threadColor.name().toUpper());
     threadColorButton->setStyleSheet(
         QString("QPushButton { background-color: %1; color: %2; }")
             .arg(object.threadColor.name(),
                  object.threadColor.lightness() < 128 ? "white" : "black"));
-    if (object.runningStitches.isEmpty() && object.fillStitches.isEmpty())
-        return;
-
     QSignalBlocker blockRunning(runningStitchLengthInput);
+    QSignalBlocker blockSatinWidth(satinWidthInput);
     QSignalBlocker blockFillLength(fillStitchLengthInput);
     QSignalBlocker blockFillSpacing(fillRowSpacingInput);
+    QSignalBlocker blockFillAngle(fillAngleInput);
     runningStitchLengthInput->setValue(object.runningStitchLength);
+    satinWidthInput->setValue(object.satinWidth);
     fillStitchLengthInput->setValue(object.fillStitchLength);
     fillRowSpacingInput->setValue(object.fillRowSpacing);
+    fillAngleInput->setValue(object.fillAngleDegrees);
 }
 
 void MainWindow::chooseThreadColor()
@@ -549,6 +659,53 @@ void MainWindow::chooseThreadColor()
         item, before, after, "Change thread color"));
 }
 
+void MainWindow::applyStitchType(int index)
+{
+    if (index < 0)
+        return;
+
+    const QList<QGraphicsItem *> selected =
+        canvas->scene()->selectedItems();
+    if (selected.size() != 1)
+        return;
+
+    QGraphicsItem *item = selected.first();
+    const EmbroideryObject before = EmbroideryObject::capture(item);
+    const auto stitchType = static_cast<EmbroideryObject::StitchType>(
+        stitchTypeInput->itemData(index).toInt());
+    if (before.stitchType == stitchType)
+        return;
+
+    EmbroideryObject after = before;
+    after.stitchType = stitchType;
+
+    switch (stitchType)
+    {
+    case EmbroideryObject::StitchType::Running:
+        after.runningStitches = StitchEngine::generateRunningOutline(
+            after, after.runningStitchLength);
+        break;
+    case EmbroideryObject::StitchType::Fill:
+        after.fillStitches = StitchEngine::generateFill(
+            after, after.fillRowSpacing, after.fillStitchLength,
+            after.fillAngleDegrees);
+        break;
+    case EmbroideryObject::StitchType::Satin:
+        after.satinWidth = satinWidthInput->value();
+        after.satinStitches = StitchEngine::generateSatinOutline(
+            after, after.runningStitchLength, after.satinWidth);
+        break;
+    case EmbroideryObject::StitchType::Unassigned:
+        after.runningStitches.clear();
+        after.satinStitches.clear();
+        after.fillStitches.clear();
+        break;
+    }
+
+    undoStack->push(new GenerateStitchesCommand(
+        item, before, after, "Change stitch type"));
+}
+
 void MainWindow::applyStitchSettings()
 {
     const QList<QGraphicsItem *> selected =
@@ -560,20 +717,27 @@ void MainWindow::applyStitchSettings()
     const EmbroideryObject before = EmbroideryObject::capture(item);
     EmbroideryObject after = before;
     after.runningStitchLength = runningStitchLengthInput->value();
+    after.satinWidth = satinWidthInput->value();
     after.fillStitchLength = fillStitchLengthInput->value();
     after.fillRowSpacing = fillRowSpacingInput->value();
+    after.fillAngleDegrees = fillAngleInput->value();
 
     if (qFuzzyCompare(before.runningStitchLength + 1.0,
                       after.runningStitchLength + 1.0) &&
+        qFuzzyCompare(before.satinWidth + 1.0,
+                      after.satinWidth + 1.0) &&
         qFuzzyCompare(before.fillStitchLength + 1.0,
                       after.fillStitchLength + 1.0) &&
         qFuzzyCompare(before.fillRowSpacing + 1.0,
-                      after.fillRowSpacing + 1.0))
+                      after.fillRowSpacing + 1.0) &&
+        qFuzzyCompare(before.fillAngleDegrees + 1.0,
+                      after.fillAngleDegrees + 1.0))
     {
         return;
     }
 
-    if (after.runningStitches.isEmpty() && after.fillStitches.isEmpty())
+    if (after.runningStitches.isEmpty() && after.satinStitches.isEmpty() &&
+        after.fillStitches.isEmpty())
         return;
 
     if (!after.runningStitches.isEmpty())
@@ -581,10 +745,16 @@ void MainWindow::applyStitchSettings()
         after.runningStitches = StitchEngine::generateRunningOutline(
             after, after.runningStitchLength);
     }
+    if (!after.satinStitches.isEmpty())
+    {
+        after.satinStitches = StitchEngine::generateSatinOutline(
+            after, after.runningStitchLength, after.satinWidth);
+    }
     if (!after.fillStitches.isEmpty())
     {
         after.fillStitches = StitchEngine::generateFill(
-            after, after.fillRowSpacing, after.fillStitchLength);
+            after, after.fillRowSpacing, after.fillStitchLength,
+            after.fillAngleDegrees);
     }
 
     undoStack->push(new GenerateStitchesCommand(
@@ -806,6 +976,31 @@ void MainWindow::duplicateSelectedObject()
     updatePropertiesPanel();
 }
 
+void MainWindow::renameSelectedObject()
+{
+    const QList<QGraphicsItem *> selectedItems =
+        canvas->scene()->selectedItems();
+    if (selectedItems.size() != 1)
+    {
+        statusBar()->showMessage("Select one object to rename.", 3000);
+        return;
+    }
+
+    QGraphicsItem *item = selectedItems.first();
+    const EmbroideryObject before = EmbroideryObject::capture(item);
+    bool accepted = false;
+    const QString newName = QInputDialog::getText(
+        this, "Rename Object", "Object name:", QLineEdit::Normal,
+        before.name, &accepted).trimmed();
+    if (!accepted || newName.isEmpty() || newName == before.name)
+        return;
+
+    EmbroideryObject after = before;
+    after.name = newName;
+    undoStack->push(new GenerateStitchesCommand(
+        item, before, after, "Rename object"));
+}
+
 
 void MainWindow::refreshObjectsList()
 {
@@ -844,6 +1039,9 @@ void MainWindow::createObjectActions()
     QAction *duplicateAction =
         objectToolbar->addAction("Duplicate");
 
+    QAction *renameAction =
+        objectToolbar->addAction("Rename");
+
     QAction *stitchAction =
         objectToolbar->addAction("Generate Running Stitches");
 
@@ -861,6 +1059,7 @@ void MainWindow::createObjectActions()
     duplicateAction->setShortcut(
         QKeySequence(Qt::CTRL | Qt::Key_D)
         );
+    renameAction->setShortcut(QKeySequence(Qt::Key_F2));
 
     undoAction->setShortcut(QKeySequence::Undo);
     redoAction->setShortcut(QKeySequence::Redo);
@@ -870,6 +1069,9 @@ void MainWindow::createObjectActions()
 
     connect(duplicateAction, &QAction::triggered,
             this, &MainWindow::duplicateSelectedObject);
+
+    connect(renameAction, &QAction::triggered,
+            this, &MainWindow::renameSelectedObject);
 
     connect(stitchAction, &QAction::triggered,
             this, &MainWindow::generateRunningStitches);
@@ -888,6 +1090,301 @@ void MainWindow::createObjectActions()
             {
                 undoStack->redo();
             });
+}
+
+void MainWindow::createFileActions()
+{
+    QMenu *fileMenu = menuBar()->addMenu("File");
+    QAction *newAction = fileMenu->addAction("New Design");
+    QAction *openAction = fileMenu->addAction("Open Design...");
+    QAction *saveAction = fileMenu->addAction("Save Design");
+    QAction *saveAsAction = fileMenu->addAction("Save Design As...");
+    fileMenu->addSeparator();
+    QAction *exportDstAction = fileMenu->addAction("Export Tajima DST...");
+
+    newAction->setShortcut(QKeySequence::New);
+    openAction->setShortcut(QKeySequence::Open);
+    saveAction->setShortcut(QKeySequence::Save);
+    saveAsAction->setShortcut(QKeySequence::SaveAs);
+
+    connect(newAction, &QAction::triggered,
+            this, &MainWindow::newDesign);
+    connect(openAction, &QAction::triggered,
+            this, &MainWindow::openDesign);
+    connect(saveAction, &QAction::triggered,
+            this, &MainWindow::saveDesign);
+    connect(saveAsAction, &QAction::triggered,
+            this, &MainWindow::saveDesignAs);
+    connect(exportDstAction, &QAction::triggered,
+            this, &MainWindow::exportDst);
+}
+
+void MainWindow::updateWindowTitle()
+{
+    QString title = "Embroidery Studio";
+    if (!currentFilePath.isEmpty())
+        title += " - " + QFileInfo(currentFilePath).fileName();
+    if (undoStack && !undoStack->isClean())
+        title += " *";
+    setWindowTitle(title);
+}
+
+bool MainWindow::saveDesignToPath(const QString &path)
+{
+    QJsonArray objects;
+    for (QGraphicsItem *item : canvas->scene()->items())
+    {
+        if (item->data(0).isValid())
+            objects.append(EmbroideryObject::capture(item).toJson());
+    }
+
+    const QJsonObject documentObject{
+        {"format", "EmbroideryStudioDesign"},
+        {"version", 1},
+        {"objects", objects}
+    };
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly))
+    {
+        QMessageBox::warning(this, "Save Design", file.errorString());
+        return false;
+    }
+
+    const QByteArray data =
+        QJsonDocument(documentObject).toJson(QJsonDocument::Indented);
+    if (file.write(data) != data.size() || !file.commit())
+    {
+        QMessageBox::warning(this, "Save Design", file.errorString());
+        return false;
+    }
+
+    currentFilePath = path;
+    undoStack->setClean();
+    updateWindowTitle();
+    statusBar()->showMessage("Design saved.", 3000);
+    return true;
+}
+
+void MainWindow::saveDesign()
+{
+    if (!currentFilePath.isEmpty() &&
+        QFileInfo(currentFilePath).suffix().compare(
+            "EMB", Qt::CaseInsensitive) == 0)
+    {
+        saveDesignToPath(currentFilePath);
+        return;
+    }
+    saveDesignAs();
+}
+
+void MainWindow::saveDesignAs()
+{
+    QString path = QFileDialog::getSaveFileName(
+        this, "Save Design", currentFilePath,
+        "Embroidery Studio Project (*.EMB)");
+    if (path.isEmpty())
+        return;
+    const QFileInfo selectedFile(path);
+    const QString baseName = selectedFile.completeBaseName();
+    path = selectedFile.dir().filePath(baseName + ".EMB");
+    saveDesignToPath(path);
+}
+
+void MainWindow::newDesign()
+{
+    if (!confirmDiscardChanges())
+        return;
+
+    undoStack->clear();
+    canvas->scene()->clear();
+    currentFilePath.clear();
+    undoStack->setClean();
+    updateWindowTitle();
+    updatePropertiesPanel();
+    updateStitchSettingsPanel();
+    refreshObjectsList();
+    statusBar()->showMessage("New design started.", 3000);
+}
+
+bool MainWindow::confirmDiscardChanges()
+{
+    if (!undoStack || undoStack->isClean())
+        return true;
+
+    const QMessageBox::StandardButton choice = QMessageBox::warning(
+        this, "Unsaved Design",
+        "This design has unsaved changes. Save before continuing?",
+        QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel,
+        QMessageBox::Save);
+    if (choice == QMessageBox::Save)
+    {
+        saveDesign();
+        return undoStack->isClean();
+    }
+    return choice == QMessageBox::Discard;
+}
+
+void MainWindow::openDesign()
+{
+    const QString path = QFileDialog::getOpenFileName(
+        this, "Open Design", currentFilePath,
+        "Embroidery Studio Project (*.EMB);;"
+        "Legacy EmbroideryStudio Projects (*.embdesign)");
+    if (path.isEmpty())
+        return;
+
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+    {
+        QMessageBox::warning(this, "Open Design", file.errorString());
+        return;
+    }
+
+    const QByteArray fileData = file.readAll();
+    static const QByteArray wilcomContainerSignature =
+        QByteArray::fromHex("D0CF11E0A1B11AE1");
+    if (fileData.startsWith(wilcomContainerSignature))
+    {
+        QMessageBox::warning(this, "Open Design",
+            "This is a native Wilcom EMB file. EmbroideryStudio currently "
+            "opens its own JSON-based .EMB projects, but does not yet import "
+            "Wilcom's proprietary design data. The file has not been changed.");
+        return;
+    }
+
+    QJsonParseError parseError;
+    const QJsonDocument document =
+        QJsonDocument::fromJson(fileData, &parseError);
+    if (parseError.error != QJsonParseError::NoError ||
+        !document.isObject())
+    {
+        QMessageBox::warning(this, "Open Design",
+            "This file is not a valid Embroidery Studio design.");
+        return;
+    }
+
+    const QJsonObject root = document.object();
+    const QJsonArray objectArray = root.value("objects").toArray();
+    if (root.value("format").toString() != "EmbroideryStudioDesign" ||
+        root.value("version").toInt() != 1 ||
+        !root.value("objects").isArray())
+    {
+        QMessageBox::warning(this, "Open Design",
+            "This design file uses an unsupported format or version.");
+        return;
+    }
+
+    QVector<EmbroideryObject> objects;
+    objects.reserve(objectArray.size());
+    for (const QJsonValue &value : objectArray)
+    {
+        if (!value.isObject())
+        {
+            QMessageBox::warning(this, "Open Design",
+                "The design contains an invalid object.");
+            return;
+        }
+
+        const QJsonObject json = value.toObject();
+        const QString shapeType = json.value("shapeType").toString();
+        const qreal width = json.value("width").toDouble(-1.0);
+        const qreal height = json.value("height").toDouble(-1.0);
+        if ((shapeType != "rectangle" && shapeType != "ellipse") ||
+            !std::isfinite(width) || !std::isfinite(height) ||
+            width <= 0.0 || height <= 0.0)
+        {
+            QMessageBox::warning(this, "Open Design",
+                "The design contains a shape with invalid size or type.");
+            return;
+        }
+
+        EmbroideryObject object = EmbroideryObject::fromJson(json);
+        if (object.name.isEmpty())
+            object.name = QString("Object %1").arg(objects.size() + 1);
+        objects.append(object);
+    }
+
+    if (!confirmDiscardChanges())
+        return;
+
+    undoStack->clear();
+    canvas->scene()->clear();
+    for (const EmbroideryObject &object : objects)
+    {
+        QGraphicsItem *item = nullptr;
+        const QRectF bounds(0.0, 0.0,
+                            object.size.width(), object.size.height());
+        QPen outline(object.outlineColor);
+        outline.setWidthF(object.outlineWidth);
+
+        if (object.shapeType == EmbroideryObject::ShapeType::Rectangle)
+        {
+            auto *rectangle = new QGraphicsRectItem(bounds);
+            rectangle->setPen(outline);
+            rectangle->setBrush(Qt::NoBrush);
+            item = rectangle;
+        }
+        else
+        {
+            auto *ellipse = new QGraphicsEllipseItem(bounds);
+            ellipse->setPen(outline);
+            ellipse->setBrush(Qt::NoBrush);
+            item = ellipse;
+        }
+
+        item->setPos(object.position);
+        item->setRotation(object.rotation);
+        item->setTransformOriginPoint(item->boundingRect().center());
+        item->setFlag(QGraphicsItem::ItemIsSelectable);
+        item->setFlag(QGraphicsItem::ItemIsMovable);
+        canvas->scene()->addItem(item);
+        object.storeOn(item);
+        StitchEngine::updatePreview(item, object);
+    }
+
+    undoStack->setClean();
+    currentFilePath = path;
+    updateWindowTitle();
+    updatePropertiesPanel();
+    updateStitchSettingsPanel();
+    refreshObjectsList();
+    statusBar()->showMessage("Design opened.", 3000);
+}
+
+void MainWindow::exportDst()
+{
+    QString path = QFileDialog::getSaveFileName(
+        this, "Export Tajima DST", currentFilePath,
+        "Tajima Stitch File (*.dst)");
+    if (path.isEmpty())
+        return;
+    if (QFileInfo(path).suffix().isEmpty())
+        path += ".dst";
+
+    QVector<EmbroideryObject> objects;
+    for (QGraphicsItem *item : canvas->scene()->items(Qt::AscendingOrder))
+    {
+        if (item->data(0).isValid())
+            objects.append(EmbroideryObject::capture(item));
+    }
+
+    qint64 stitchCount = 0;
+    int colorChangeCount = 0;
+    QString errorMessage;
+    const QString designName = QFileInfo(path).completeBaseName();
+    if (!DstExporter::write(path, designName, objects,
+                            &stitchCount, &colorChangeCount, &errorMessage))
+    {
+        QMessageBox::warning(this, "DST Export", errorMessage);
+        return;
+    }
+
+    statusBar()->showMessage(
+        QString("Exported %1 stitches with %2 color changes. "
+                "Review the DST preview; assign thread colors on the machine.")
+            .arg(stitchCount)
+            .arg(colorChangeCount),
+        8000);
 }
 
 void MainWindow::generateRunningStitches()
@@ -942,8 +1439,10 @@ void MainWindow::generateFillStitches()
     after.stitchType = EmbroideryObject::StitchType::Fill;
     after.fillStitchLength = fillStitchLengthInput->value();
     after.fillRowSpacing = fillRowSpacingInput->value();
+    after.fillAngleDegrees = fillAngleInput->value();
     after.fillStitches = StitchEngine::generateFill(
-        after, after.fillRowSpacing, after.fillStitchLength);
+        after, after.fillRowSpacing, after.fillStitchLength,
+        after.fillAngleDegrees);
 
     if (after.fillStitches.isEmpty())
     {

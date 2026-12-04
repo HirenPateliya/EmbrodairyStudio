@@ -29,9 +29,12 @@ struct EmbroideryObject
     QColor threadColor = QColor(35, 85, 175);
     StitchType stitchType = StitchType::Unassigned;
     qreal runningStitchLength = 4.0;
+    qreal satinWidth = 4.0;
     qreal fillStitchLength = 4.0;
     qreal fillRowSpacing = 4.0;
+    qreal fillAngleDegrees = 0.0;
     QVector<QLineF> runningStitches;
+    QVector<QLineF> satinStitches;
     QVector<QLineF> fillStitches;
 
     QJsonObject toJson() const;

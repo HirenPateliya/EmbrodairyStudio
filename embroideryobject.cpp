@@ -108,9 +108,12 @@ QJsonObject EmbroideryObject::toJson() const
         {"threadColor", threadColor.name(QColor::HexArgb)},
         {"stitchType", stitchName(stitchType)},
         {"runningStitchLength", runningStitchLength},
+        {"satinWidth", satinWidth},
         {"fillStitchLength", fillStitchLength},
         {"fillRowSpacing", fillRowSpacing},
+        {"fillAngleDegrees", fillAngleDegrees},
         {"runningStitches", toArray(runningStitches)},
+        {"satinStitches", toArray(satinStitches)},
         {"fillStitches", toArray(fillStitches)}
     };
 }
@@ -141,10 +144,13 @@ EmbroideryObject EmbroideryObject::fromJson(const QJsonObject &json)
         json.value("stitchType").toString());
     object.runningStitchLength = json.value(
         "runningStitchLength").toDouble(4.0);
+    object.satinWidth = json.value("satinWidth").toDouble(4.0);
     object.fillStitchLength = json.value(
         "fillStitchLength").toDouble(4.0);
     object.fillRowSpacing = json.value(
         "fillRowSpacing").toDouble(4.0);
+    object.fillAngleDegrees = json.value(
+        "fillAngleDegrees").toDouble(0.0);
     const auto fromArray = [](const QJsonArray &array)
     {
         QVector<QLineF> lines;
@@ -163,6 +169,8 @@ EmbroideryObject EmbroideryObject::fromJson(const QJsonObject &json)
 
     object.runningStitches = fromArray(
         json.value("runningStitches").toArray());
+    object.satinStitches = fromArray(
+        json.value("satinStitches").toArray());
     object.fillStitches = fromArray(
         json.value("fillStitches").toArray());
 
@@ -174,6 +182,8 @@ EmbroideryObject EmbroideryObject::fromJson(const QJsonObject &json)
     {
         if (object.stitchType == StitchType::Fill)
             object.fillStitches = legacyStitches;
+        else if (object.stitchType == StitchType::Satin)
+            object.satinStitches = legacyStitches;
         else
             object.runningStitches = legacyStitches;
     }
@@ -221,11 +231,18 @@ void EmbroideryObject::syncFromItem(QGraphicsItem *item)
             StitchEngine::generateRunningOutline(
                 object, object.runningStitchLength);
     }
+    if (object.stitchType == StitchType::Satin ||
+        !object.satinStitches.isEmpty())
+    {
+        object.satinStitches = StitchEngine::generateSatinOutline(
+            object, object.runningStitchLength, object.satinWidth);
+    }
     if (object.stitchType == StitchType::Fill ||
         !object.fillStitches.isEmpty())
     {
         object.fillStitches = StitchEngine::generateFill(
-            object, object.fillRowSpacing, object.fillStitchLength);
+            object, object.fillRowSpacing, object.fillStitchLength,
+            object.fillAngleDegrees);
     }
     object.storeOn(item);
     StitchEngine::updatePreview(item, object);

@@ -357,6 +357,12 @@
 			null
 		],
 		[
+			"D:/appdevelopment/EmbroideryStudio/dstexporter.h",
+			"MU",
+			"EWIEGA46WW/moc_dstexporter.cpp",
+			null
+		],
+		[
 			"D:/appdevelopment/EmbroideryStudio/embroideryobject.h",
 			"MU",
 			"EWIEGA46WW/moc_embroideryobject.cpp",
@@ -447,6 +453,7 @@
 	"SOURCES" : 
 	[
 		[ "D:/appdevelopment/EmbroideryStudio/designcanvas.cpp", "MU", null ],
+		[ "D:/appdevelopment/EmbroideryStudio/dstexporter.cpp", "MU", null ],
 		[ "D:/appdevelopment/EmbroideryStudio/embroideryobject.cpp", "MU", null ],
 		[ "D:/appdevelopment/EmbroideryStudio/main.cpp", "MU", null ],
 		[ "D:/appdevelopment/EmbroideryStudio/mainwindow.cpp", "MU", null ],

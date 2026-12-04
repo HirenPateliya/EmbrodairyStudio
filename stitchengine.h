@@ -16,10 +16,17 @@ public:
         qreal maximumStitchLength = 4.0
         );
 
+    static QVector<QLineF> generateSatinOutline(
+        const EmbroideryObject &object,
+        qreal maximumStitchLength = 4.0,
+        qreal satinWidth = 4.0
+        );
+
     static QVector<QLineF> generateFill(
         const EmbroideryObject &object,
         qreal rowSpacing = 4.0,
-        qreal maximumStitchLength = 4.0
+        qreal maximumStitchLength = 4.0,
+        qreal angleDegrees = 0.0
         );
 
     static void updatePreview(

@@ -1,5 +1,6 @@
 D:/appdevelopment/EmbroideryStudio/build/Desktop_Qt_6_12_1_MinGW_64_bit_Debug/EmbroideryStudio_autogen/EWIEGA46WW/moc_mainwindow.cpp: D:/appdevelopment/EmbroideryStudio/mainwindow.h \
   D:/appdevelopment/EmbroideryStudio/build/Desktop_Qt_6_12_1_MinGW_64_bit_Debug/EmbroideryStudio_autogen/moc_predefs.h \
+  C:/Qt/6.12.1/mingw_64/include/QtCore/QString \
   C:/Qt/6.12.1/mingw_64/include/QtCore/q17memory.h \
   C:/Qt/6.12.1/mingw_64/include/QtCore/q20bit.h \
   C:/Qt/6.12.1/mingw_64/include/QtCore/q20functional.h \

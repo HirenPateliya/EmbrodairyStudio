@@ -97,6 +97,14 @@ build CMakeFiles/EmbroideryStudio.dir/stitchengine.cpp.obj: CXX_COMPILER__Embroi
   OBJECT_DIR = CMakeFiles\EmbroideryStudio.dir
   OBJECT_FILE_DIR = CMakeFiles\EmbroideryStudio.dir
 
+build CMakeFiles/EmbroideryStudio.dir/dstexporter.cpp.obj: CXX_COMPILER__EmbroideryStudio_unscanned_Debug D$:/appdevelopment/EmbroideryStudio/dstexporter.cpp || cmake_object_order_depends_target_EmbroideryStudio
+  DEFINES = -DMINGW_HAS_SECURE_API=1 -DQT_CORE_LIB -DQT_GUI_LIB -DQT_NEEDS_QMAIN -DQT_QML_DEBUG -DQT_WIDGETS_LIB -DUNICODE -DWIN32 -DWIN64 -D_ENABLE_EXTENDED_ALIGNED_STORAGE -D_UNICODE -D_WIN64
+  DEP_FILE = CMakeFiles\EmbroideryStudio.dir\dstexporter.cpp.obj.d
+  FLAGS = -g -fdiagnostics-color=always
+  INCLUDES = -ID:/appdevelopment/EmbroideryStudio/build/Desktop_Qt_6_12_1_MinGW_64_bit_Debug/EmbroideryStudio_autogen/include -isystem C:/Qt/6.12.1/mingw_64/include/QtCore -isystem C:/Qt/6.12.1/mingw_64/include -isystem C:/Qt/6.12.1/mingw_64/mkspecs/win32-g++ -isystem C:/Qt/6.12.1/mingw_64/include/QtWidgets -isystem C:/Qt/6.12.1/mingw_64/include/QtGui
+  OBJECT_DIR = CMakeFiles\EmbroideryStudio.dir
+  OBJECT_FILE_DIR = CMakeFiles\EmbroideryStudio.dir
+
 
 # =============================================================================
 # Link build statements for EXECUTABLE target EmbroideryStudio
@@ -105,7 +113,7 @@ build CMakeFiles/EmbroideryStudio.dir/stitchengine.cpp.obj: CXX_COMPILER__Embroi
 #############################################
 # Link the executable EmbroideryStudio.exe
 
-build EmbroideryStudio.exe: CXX_EXECUTABLE_LINKER__EmbroideryStudio_Debug CMakeFiles/EmbroideryStudio.dir/EmbroideryStudio_autogen/mocs_compilation.cpp.obj CMakeFiles/EmbroideryStudio.dir/main.cpp.obj CMakeFiles/EmbroideryStudio.dir/mainwindow.cpp.obj CMakeFiles/EmbroideryStudio.dir/designcanvas.cpp.obj CMakeFiles/EmbroideryStudio.dir/embroideryobject.cpp.obj CMakeFiles/EmbroideryStudio.dir/stitchengine.cpp.obj | C$:/Qt/6.12.1/mingw_64/lib/libQt6Widgets.a C$:/Qt/6.12.1/mingw_64/lib/libQt6Gui.a C$:/Qt/6.12.1/mingw_64/lib/libQt6Core.a C$:/Qt/6.12.1/mingw_64/lib/libQt6EntryPoint.a EmbroideryStudio.exe.manifest || EmbroideryStudio_autogen EmbroideryStudio_autogen_timestamp_deps
+build EmbroideryStudio.exe: CXX_EXECUTABLE_LINKER__EmbroideryStudio_Debug CMakeFiles/EmbroideryStudio.dir/EmbroideryStudio_autogen/mocs_compilation.cpp.obj CMakeFiles/EmbroideryStudio.dir/main.cpp.obj CMakeFiles/EmbroideryStudio.dir/mainwindow.cpp.obj CMakeFiles/EmbroideryStudio.dir/designcanvas.cpp.obj CMakeFiles/EmbroideryStudio.dir/embroideryobject.cpp.obj CMakeFiles/EmbroideryStudio.dir/stitchengine.cpp.obj CMakeFiles/EmbroideryStudio.dir/dstexporter.cpp.obj | C$:/Qt/6.12.1/mingw_64/lib/libQt6Widgets.a C$:/Qt/6.12.1/mingw_64/lib/libQt6Gui.a C$:/Qt/6.12.1/mingw_64/lib/libQt6Core.a C$:/Qt/6.12.1/mingw_64/lib/libQt6EntryPoint.a EmbroideryStudio.exe.manifest || EmbroideryStudio_autogen EmbroideryStudio_autogen_timestamp_deps
   FLAGS = -g
   LINK_FLAGS = -mwindows
   LINK_LIBRARIES = C:/Qt/6.12.1/mingw_64/lib/libQt6Widgets.a  C:/Qt/6.12.1/mingw_64/lib/libQt6Gui.a  C:/Qt/6.12.1/mingw_64/lib/libQt6Core.a  -lmpr  -luserenv  -lmingw32  C:/Qt/6.12.1/mingw_64/lib/libQt6EntryPoint.a  -lshell32  -ld3d11  -ldxgi  -ldxguid  -ld3d12  -lkernel32 -luser32 -lgdi32 -lwinspool -lshell32 -lole32 -loleaut32 -luuid -lcomdlg32 -ladvapi32

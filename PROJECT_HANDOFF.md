@@ -62,6 +62,7 @@ The prior chats built the application incrementally. The sequence below records 
 - Objects panel listing named objects (for example, `Object 1`).
 - Select an object from the Objects panel.
 - Delete and Duplicate actions.
+- Rename selected objects from the toolbar or with F2. Renames update the Objects panel and share the Undo/Redo history.
 - These operations are integrated into the shared Undo/Redo history.
 - The current commands and drawing tools cover rectangles and ellipses.
 
@@ -88,7 +89,7 @@ The first model foundation is now in the source:
 - `EmbroideryObject` records stable ID, name, rectangle/ellipse shape type, position, size, rotation, thread color, and stitch type.
 - The record converts to/from JSON and is stored on the corresponding graphics item.
 - Drawing, moving, resizing/rotating through Properties, and duplicating initialize or synchronize the object record. Duplicates receive a new stable ID and retain thread/stitch metadata.
-- Thread color defaults to blue so the first stitch preview is easy to see; stitch type defaults to Unassigned. No thread-color or stitch-type editing UI is implemented yet.
+- Thread color defaults to blue so the first stitch preview is easy to see; stitch type defaults to Unassigned. Thread color and stitch type can be changed in the Stitch Settings panel; style changes regenerate the selected type's preview.
 - This is still a foundation: the graphics item remains the live geometry used by the canvas; project-level save/load and a fully independent model/controller are not implemented.
 
 This first model step needs a successful build and user regression check before the milestone is marked complete.
@@ -101,11 +102,19 @@ The initial implementation is now in progress:
 
 - `StitchEngine` generates evenly spaced running stitches around a rectangle or ellipse outline, with a default maximum stitch length of 4 canvas units.
 - Fill generation has no stitch-count cap and does not change the user's row spacing or stitch length automatically. It uses the selected settings to generate all fill rows and stitches.
+- Fill rows now support an angle from 0° to 180°. Rectangles and ellipses are clipped to the shape in the rotated scanline direction. The angle is stored on the object and changing it regenerates existing fill as an undoable edit.
 - A **Generate Running Stitches** toolbar action generates stitches for one selected object and shows the stitch preview in blue over the shape.
 - The Stitch Settings panel now has a thread-color picker for the selected object. Choosing a color updates its stitch previews and is undoable/redoable through the shared history.
+- The Stitch Settings panel lets the user choose Unassigned, Running, Satin, or Fill. Choosing a style regenerates that preview immediately while preserving the other preview types; choosing Unassigned clears all previews. These changes are undoable/redoable.
+- Satin band width is adjustable from 0.5 to 20 units and stored per object. Changing it regenerates the existing Satin preview as an undoable edit, with width clamped to keep the band inside the shape.
+- Stitch Settings displays counts for Running, Satin, and Fill on the selected object, plus the total across the design. The summary refreshes with selection and Undo/Redo changes.
+- File menu actions support New, Save, Save As, and Open. New project files use the uppercase `.EMB` extension and contain EmbroideryStudio JSON data. Legacy `.embdesign` files remain openable; pressing Save on one prompts for a new `.EMB` path. This extension change does not make the file Wilcom's native binary EMB format. Saved objects retain shape, geometry, outline, thread/stitch settings, and all three stitch-preview lists. Opening validates file format and object shapes before replacing the scene; unsaved changes prompt to Save, Discard, or Cancel. Closing the app uses the same unsaved-change prompt.
+- File menu includes **Export Tajima DST**. `DstExporter` converts local stitch preview segments to scene coordinates, scales canvas pixels at 96 DPI to 0.1 mm DST steps, writes the 512-byte header and ternary movement records, and splits movements over 12.1 mm. Different thread colors add color-change stops; DST does not embed the actual RGB thread colors. Preview segments are linked with jump movements, so inspect the exported design in compatible embroidery software before using a machine.
+- The user reported a Qt compile error because `QByteArray` did not accept a three-byte brace initializer in the DST encoder. This was replaced with `reserve(3)` plus three `append(char)` calls. The next local build stopped in `mainwindow.cpp`, and a direct exporter compile exited without diagnostics, so the full build remains unverified; check Qt Creator's Build Output for any remaining compiler message.
+- Satin width is adjustable from 0.5 to 20 units and saved per object. Changing it regenerates existing Satin stitches as an undoable edit; the actual band is kept inside the shape boundary.
 - Stitch data is kept in the object's JSON record. Generation is one Undo/Redo action, and moving/resizing an object regenerates the preview to match its current geometry.
 - Running-outline and fill stitches are stored in separate lists and rendered as separate previews, so generating one type preserves the other. The user reported that generating running stitches after fill had removed the fill; this was traced to the shared list and changed to independent data/previews. The user confirmed the fix works.
-- These previews are introductory algorithms, not production-ready embroidery output; satin stitches and machine-format export are not implemented.
+- These previews are introductory algorithms, not production-ready embroidery output. Satin creates a basic border band of inward stitches around rectangle and ellipse shapes; machine-format export is not implemented.
 
 The user confirmed that fill and running previews now coexist after the separate-list fix. Running length, fill stitch length, and fill-row spacing are configurable in a **Stitch Settings** panel and saved on the object when generation is run. The user reported that stitch previews appeared as solid straight lines and changing settings did not alter existing stitches. Stitch segments now use visibly separated dashes with a zoom-stable pen, and editing a selected stitched object's setting regenerates its existing preview as an undoable change. Zoom In, Zoom Out, Reset Zoom, and Ctrl+mouse-wheel zoom are also present. These fixes await a fresh build and user check.
 
@@ -141,7 +150,7 @@ Immediate user verification checklist:
 4. Confirm the displayed fill uses the row spacing and stitch length selected in the settings.
 5. Confirm Undo removes the generated fill and Redo restores it.
 
-The next user check is the thread-color picker: select an object, choose a new color, confirm its stitch preview changes, then verify Undo and Redo restore the prior and new colors. Also confirm the selected color is used for stitches generated afterward. Save/Open and export were not named as roadmap milestones in the recovered conversations.
+The next user check is DST export: create a design with running, satin, and fill previews, choose **File → Export Tajima DST**, and open the `.dst` file in embroidery software to check its size, paths, and color-change stops. Confirm that different RGB thread colors require manual assignment in the machine software. The exporter is an introductory path based on the current previews; it does not add trims, tie-offs, or production digitizing.
 
 ## Caveats and ownership
 
@@ -150,6 +159,12 @@ The next user check is the thread-color picker: select an object, choose a new c
 - Undo commands store raw `QGraphicsItem*` references. The existing add/remove commands retain removed objects for undo, and the user has confirmed basic drag history works. If future changes touch deletion, object lifetime, undo-stack clearing, or multi-object editing, review ownership and command ordering carefully.
 - `git status` could not be used because this project directory is not a Git repository.
 - Preserve the existing Qt Designer setup and make small, focused changes that match the current command pattern.
+
+## Native Wilcom EMB investigation (2026-12-04)
+
+The user supplied `C:\Users\P21-0186\Downloads\Tiger.EMB` (195,584 bytes) and requested support for opening native Wilcom EMB designs. The file begins with the Microsoft Compound File Binary signature `D0 CF 11 E0 A1 B1 1A E1`, so it is not the JSON project this application currently writes despite sharing the `.EMB` suffix. Its OLE streams include `Contents`, `DesignDocument`, `DESIGN_ICON`, and Wilcom metadata. `DESIGN_ICON` contains a compressed bitmap preview. `Contents` contains compressed proprietary binary data; `DesignDocument` is an opaque serialized stream. Metadata strings identify Wilcom and `SP4 R2`. No public complete parser/specification or local Wilcom converter was found during this investigation.
+
+`mainwindow.cpp::openDesign()` now detects the CFB signature before JSON parsing and shows a specific message that native Wilcom import is not yet supported, while leaving the file untouched. This is a diagnostic safeguard, not native import. Native EMB is documented by Wilcom as a proprietary all-in-one format containing objects/properties and stitches; support for arbitrary designs and versions needs a licensed Wilcom reader/converter/API or a validated format implementation. Do not claim that renaming the app's JSON `.EMB` projects makes them compatible with Wilcom files. The next sensible step is to establish a supported import route (vendor API/converter, or machine-file import as a separate stitch-only feature), then validate it with Tiger.EMB and more than one sample/version. The user expects a short app checklist after each implemented step.
 
 ## User's preferred collaboration and verification style
 
