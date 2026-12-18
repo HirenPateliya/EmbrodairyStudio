@@ -607,12 +607,26 @@ EmbroideryStudio_autogen/timestamp: \
 	D:/appdevelopment/EmbroideryStudio/designcanvas.h \
 	D:/appdevelopment/EmbroideryStudio/dstexporter.cpp \
 	D:/appdevelopment/EmbroideryStudio/dstexporter.h \
+	D:/appdevelopment/EmbroideryStudio/dstreader.cpp \
+	D:/appdevelopment/EmbroideryStudio/dstreader.h \
 	D:/appdevelopment/EmbroideryStudio/embroideryobject.cpp \
 	D:/appdevelopment/EmbroideryStudio/embroideryobject.h \
+	D:/appdevelopment/EmbroideryStudio/expreader.cpp \
+	D:/appdevelopment/EmbroideryStudio/expreader.h \
+	D:/appdevelopment/EmbroideryStudio/husreader.cpp \
+	D:/appdevelopment/EmbroideryStudio/husreader.h \
+	D:/appdevelopment/EmbroideryStudio/jefreader.cpp \
+	D:/appdevelopment/EmbroideryStudio/jefreader.h \
 	D:/appdevelopment/EmbroideryStudio/main.cpp \
 	D:/appdevelopment/EmbroideryStudio/mainwindow.cpp \
 	D:/appdevelopment/EmbroideryStudio/mainwindow.h \
+	D:/appdevelopment/EmbroideryStudio/pesreader.cpp \
+	D:/appdevelopment/EmbroideryStudio/pesreader.h \
 	D:/appdevelopment/EmbroideryStudio/stitchengine.cpp \
 	D:/appdevelopment/EmbroideryStudio/stitchengine.h \
+	D:/appdevelopment/EmbroideryStudio/vp3reader.cpp \
+	D:/appdevelopment/EmbroideryStudio/vp3reader.h \
+	D:/appdevelopment/EmbroideryStudio/wilcomembreader.cpp \
+	D:/appdevelopment/EmbroideryStudio/wilcomembreader.h \
 	D:/appdevelopment/EmbroideryStudio/mainwindow.ui \
 	C:/Qt/Tools/CMake_64/bin/cmake.exe

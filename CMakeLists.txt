@@ -19,6 +19,20 @@ qt_add_executable(EmbroideryStudio
     stitchengine.cpp
     dstexporter.h
     dstexporter.cpp
+    wilcomembreader.h
+    wilcomembreader.cpp
+    dstreader.h
+    dstreader.cpp
+    expreader.h
+    expreader.cpp
+    jefreader.h
+    jefreader.cpp
+    pesreader.h
+    pesreader.cpp
+    vp3reader.h
+    vp3reader.cpp
+    husreader.h
+    husreader.cpp
 )
 
 target_link_libraries(EmbroideryStudio

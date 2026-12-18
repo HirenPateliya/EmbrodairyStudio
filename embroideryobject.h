@@ -15,7 +15,7 @@ class QGraphicsItem;
 // Data shared by the canvas and future embroidery/stitching features.
 struct EmbroideryObject
 {
-    enum class ShapeType { Rectangle, Ellipse };
+    enum class ShapeType { Rectangle, Ellipse, StitchOnly };
     enum class StitchType { Unassigned, Running, Satin, Fill };
 
     QString id = QUuid::createUuid().toString(QUuid::WithoutBraces);
@@ -36,6 +36,8 @@ struct EmbroideryObject
     QVector<QLineF> runningStitches;
     QVector<QLineF> satinStitches;
     QVector<QLineF> fillStitches;
+    // One ordered machine-color layer per DST color sequence entry.
+    QVector<QVector<QLineF>> importedStitchLayers;
 
     QJsonObject toJson() const;
     static EmbroideryObject fromJson(const QJsonObject &json);

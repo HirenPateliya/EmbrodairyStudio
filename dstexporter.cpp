@@ -57,6 +57,25 @@ void appendPaths(
     }
 }
 
+void appendImportedPaths(
+    QVector<DstPath> &paths,
+    const EmbroideryObject &object,
+    const QVector<QLineF> &stitches,
+    const QColor &color)
+{
+    const qreal radians = qDegreesToRadians(object.rotation);
+    const qreal cosine = qCos(radians);
+    const qreal sine = qSin(radians);
+    const auto toScene = [&](const QPointF &point)
+    {
+        return object.position + QPointF(
+            point.x() * cosine - point.y() * sine,
+            point.x() * sine + point.y() * cosine);
+    };
+    for (const QLineF &stitch : stitches)
+        paths.append({toScene(stitch.p1()), toScene(stitch.p2()), color});
+}
+
 QByteArray encodeRecord(int x, int y, int command)
 {
     // Tajima DST stores signed X/Y deltas as base-3 weighted bits.
@@ -157,6 +176,21 @@ bool DstExporter::write(
     QVector<DstPath> paths;
     for (const EmbroideryObject &object : objects)
     {
+        if (object.shapeType == EmbroideryObject::ShapeType::StitchOnly)
+        {
+            const QVector<QColor> palette = {
+                QColor(30, 90, 180), QColor(220, 65, 65), QColor(35, 145, 90),
+                QColor(150, 75, 180), QColor(225, 145, 25), QColor(30, 155, 165),
+                QColor(100, 100, 100), QColor(205, 85, 145)};
+            for (qsizetype layer = 0;
+                 layer < object.importedStitchLayers.size(); ++layer)
+            {
+                appendImportedPaths(paths, object,
+                    object.importedStitchLayers.at(layer),
+                    palette.at(layer % palette.size()));
+            }
+            continue;
+        }
         appendPaths(paths, object, object.runningStitches);
         appendPaths(paths, object, object.satinStitches);
         appendPaths(paths, object, object.fillStitches);

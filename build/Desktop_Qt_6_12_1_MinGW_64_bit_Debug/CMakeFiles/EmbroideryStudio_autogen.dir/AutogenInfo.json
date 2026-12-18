@@ -363,9 +363,33 @@
 			null
 		],
 		[
+			"D:/appdevelopment/EmbroideryStudio/dstreader.h",
+			"MU",
+			"EWIEGA46WW/moc_dstreader.cpp",
+			null
+		],
+		[
 			"D:/appdevelopment/EmbroideryStudio/embroideryobject.h",
 			"MU",
 			"EWIEGA46WW/moc_embroideryobject.cpp",
+			null
+		],
+		[
+			"D:/appdevelopment/EmbroideryStudio/expreader.h",
+			"MU",
+			"EWIEGA46WW/moc_expreader.cpp",
+			null
+		],
+		[
+			"D:/appdevelopment/EmbroideryStudio/husreader.h",
+			"MU",
+			"EWIEGA46WW/moc_husreader.cpp",
+			null
+		],
+		[
+			"D:/appdevelopment/EmbroideryStudio/jefreader.h",
+			"MU",
+			"EWIEGA46WW/moc_jefreader.cpp",
 			null
 		],
 		[
@@ -375,9 +399,27 @@
 			null
 		],
 		[
+			"D:/appdevelopment/EmbroideryStudio/pesreader.h",
+			"MU",
+			"EWIEGA46WW/moc_pesreader.cpp",
+			null
+		],
+		[
 			"D:/appdevelopment/EmbroideryStudio/stitchengine.h",
 			"MU",
 			"EWIEGA46WW/moc_stitchengine.cpp",
+			null
+		],
+		[
+			"D:/appdevelopment/EmbroideryStudio/vp3reader.h",
+			"MU",
+			"EWIEGA46WW/moc_vp3reader.cpp",
+			null
+		],
+		[
+			"D:/appdevelopment/EmbroideryStudio/wilcomembreader.h",
+			"MU",
+			"EWIEGA46WW/moc_wilcomembreader.cpp",
 			null
 		]
 	],
@@ -454,10 +496,17 @@
 	[
 		[ "D:/appdevelopment/EmbroideryStudio/designcanvas.cpp", "MU", null ],
 		[ "D:/appdevelopment/EmbroideryStudio/dstexporter.cpp", "MU", null ],
+		[ "D:/appdevelopment/EmbroideryStudio/dstreader.cpp", "MU", null ],
 		[ "D:/appdevelopment/EmbroideryStudio/embroideryobject.cpp", "MU", null ],
+		[ "D:/appdevelopment/EmbroideryStudio/expreader.cpp", "MU", null ],
+		[ "D:/appdevelopment/EmbroideryStudio/husreader.cpp", "MU", null ],
+		[ "D:/appdevelopment/EmbroideryStudio/jefreader.cpp", "MU", null ],
 		[ "D:/appdevelopment/EmbroideryStudio/main.cpp", "MU", null ],
 		[ "D:/appdevelopment/EmbroideryStudio/mainwindow.cpp", "MU", null ],
-		[ "D:/appdevelopment/EmbroideryStudio/stitchengine.cpp", "MU", null ]
+		[ "D:/appdevelopment/EmbroideryStudio/pesreader.cpp", "MU", null ],
+		[ "D:/appdevelopment/EmbroideryStudio/stitchengine.cpp", "MU", null ],
+		[ "D:/appdevelopment/EmbroideryStudio/vp3reader.cpp", "MU", null ],
+		[ "D:/appdevelopment/EmbroideryStudio/wilcomembreader.cpp", "MU", null ]
 	],
 	"UIC_OPTIONS" : [],
 	"UIC_SEARCH_PATHS" : [],

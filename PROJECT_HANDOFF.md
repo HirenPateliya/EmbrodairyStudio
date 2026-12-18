@@ -164,7 +164,190 @@ The next user check is DST export: create a design with running, satin, and fill
 
 The user supplied `C:\Users\P21-0186\Downloads\Tiger.EMB` (195,584 bytes) and requested support for opening native Wilcom EMB designs. The file begins with the Microsoft Compound File Binary signature `D0 CF 11 E0 A1 B1 1A E1`, so it is not the JSON project this application currently writes despite sharing the `.EMB` suffix. Its OLE streams include `Contents`, `DesignDocument`, `DESIGN_ICON`, and Wilcom metadata. `DESIGN_ICON` contains a compressed bitmap preview. `Contents` contains compressed proprietary binary data; `DesignDocument` is an opaque serialized stream. Metadata strings identify Wilcom and `SP4 R2`. No public complete parser/specification or local Wilcom converter was found during this investigation.
 
-`mainwindow.cpp::openDesign()` now detects the CFB signature before JSON parsing and shows a specific message that native Wilcom import is not yet supported, while leaving the file untouched. This is a diagnostic safeguard, not native import. Native EMB is documented by Wilcom as a proprietary all-in-one format containing objects/properties and stitches; support for arbitrary designs and versions needs a licensed Wilcom reader/converter/API or a validated format implementation. Do not claim that renaming the app's JSON `.EMB` projects makes them compatible with Wilcom files. The next sensible step is to establish a supported import route (vendor API/converter, or machine-file import as a separate stitch-only feature), then validate it with Tiger.EMB and more than one sample/version. The user expects a short app checklist after each implemented step.
+`mainwindow.cpp::openDesign()` detects the CFB signature before JSON parsing. `WilcomEmbReader` extracts/decompresses the embedded `DESIGN_ICON` and displays it in a clearly marked read-only preview dialog. This does not import editable objects or stitches. It should be built in Qt Creator and checked with Tiger.EMB before being treated as working. A build attempt in this environment stopped while compiling `wilcomembreader.cpp` and `mainwindow.cpp` without compiler diagnostics; a standalone syntax-only compile also did not finish promptly and was interrupted. Native EMB is documented by Wilcom as a proprietary all-in-one format containing objects/properties and stitches; support for arbitrary designs and versions needs a licensed Wilcom reader/converter/API or a validated format implementation. Do not claim that renaming the app's JSON `.EMB` projects makes them compatible with Wilcom files. The next sensible step is to establish a supported import route (vendor API/converter, or machine-file import as a separate stitch-only feature), then validate it with Tiger.EMB and more than one sample/version. The user expects a short app checklist after each implemented step.
+
+### DST stitch-only import milestone (2026-12-07)
+
+`DstReader` decodes the Tajima DST 512-byte header, three-byte movement records, jump motions, color-change stops, and end marker. `ExpReader` decodes Melco EXP signed-byte movements and its jump, trim, and color-change controls. `JefReader` decodes the Janome JEF header, color-count table, signed-byte movement records, jump/color controls, and end marker. `Open Design` offers `*.dst`, `*.exp`, and `*.jef`; these load stitch paths onto the canvas as a movable `StitchOnly` object. The object preserves ordered stitch/color layers in EmbroideryStudio JSON projects, supports selection, movement, deletion, duplication, rename, and DST re-export. Geometry editing, thread recoloring, and re-digitizing are disabled for this object because machine formats do not contain the original editable outlines or actual thread colors. Native Wilcom EMB still opens only its embedded thumbnail preview. Machine imports currently omit explicit jumps/trims when storing and re-exporting. This milestone is not build-verified: CMake/Ninja returns exit code 1 for multiple compile units, including unchanged units, without printing diagnostics. A build rerun outside the sandbox did not resolve it; the environment compiler invocation may be failing before diagnostics are emitted. Do not mark it confirmed until the user reports the result.
+
+### Brother PES/PEC stitch-only import milestone (2026-12-07)
+
+Added `PesReader` and the Open Design filters for `.pes` and `.pec`. The reader obtains a PES file's embedded PEC block from the recorded block offset, decodes PEC movement records and color-change boundaries, and converts coordinates into canvas scale. It supports the shared PEC stitch block used by PES wrappers and standalone `#PEC0001` files; PES editable objects and true thread RGB information are not imported. Stitch-only limitations above still apply, including loss of jump/trim records on subsequent storage/export. Added the source files to CMake. This change has not been built or exercised in Qt Creator yet. Format layout was checked against the open-source PyEmbroidery PEC/PES reader implementation: https://github.com/EmbroidePy/pyembroidery/blob/main/pyembroidery/PecReader.py and https://github.com/EmbroidePy/pyembroidery/blob/main/pyembroidery/PesReader.py.
+
+**User checklist before continuing:**
+
+1. In Qt Creator, press **Ctrl+B**. If it fails, copy the first compiler error above any final `collect2.exe` or Ninja failure summary.
+2. Open a valid Brother `.PES` file. Expected: stitch paths appear as a selectable/movable stitch-only object, and the status bar reports stitch and color-change counts.
+3. If available, repeat with a standalone `.PEC` file. Expected: its stitches load in the same way.
+4. Save the imported design as this app's `.EMB`, reopen it, and check the stitch-only preview remains. Expected: its paths and layer ordering remain visible; editable shape outlines are not created.
+
+Wait for the user's report before declaring this milestone verified.
+
+### Canvas Fit Design action (2026-12-07)
+
+Added a **Fit Design** button beside Zoom In, Zoom Out, and Reset Zoom. `DesignCanvas::fitDesign()` computes the scene items' combined bounds, adds a small margin, expands the scene rectangle when needed, and centers/scales the view so the full design is visible. Empty scenes return to the default zoom and center. This change has not been built or checked in the running app.
+
+**User checklist:**
+
+1. In Qt Creator, press **Ctrl+B** and report the first compiler error if the build fails.
+2. Draw a rectangle or ellipse, zoom in or out, then press **Fit Design**. Expected: the whole shape is visible with a small margin.
+3. Move or resize the shape outside the original canvas area and press **Fit Design** again. Expected: the view recenters and includes the full object.
+4. With an empty scene, press **Fit Design**. Expected: the view returns to its default zoom and center.
+
+Wait for the user's report before marking this feature verified.
+
+### Align selected objects (2026-12-08)
+
+Added **Edit → Align Horizontal Centers**, **Align Vertical Centers**, **Align Left**, **Align Right**, **Align Top**, and **Align Bottom**. Each action requires at least two selected movable top-level objects, aligns their scene bounds to the combined selection's center or matching outer edge, and records the position changes through the existing `MoveItemsCommand` for Undo/Redo. Also added **Distribute Horizontally** and **Distribute Vertically**; these require at least three objects, order them by their current top/left edge, keep the first and last objects in place, and space the intermediate objects evenly by their bounding-box gaps. The distribution actions use the same undoable move command. These changes have not been built or tried in the app.
+
+**User checklist:**
+
+1. In Qt Creator, press **Ctrl+B** and report the first compiler error if it fails.
+2. Draw three shapes at different heights and select them all. Choose **Edit → Align Horizontal Centers**. Expected: all shape centers line up vertically.
+3. Press **Ctrl+Z** and **Ctrl+Y**. Expected: the original positions return, then alignment reapplies.
+4. Choose **Edit → Align Vertical Centers**. Expected: all centers line up horizontally.
+5. Select only one object and try either action. Expected: it stays in place.
+6. Select objects with different sizes and choose **Align Left**, then **Align Bottom**. Expected: all left edges, then all bottom edges line up; **Align Right** and **Align Top** should behave in the matching direction.
+7. Use **Ctrl+Z** and **Ctrl+Y** after an edge alignment. Expected: all selected objects return and realign together.
+8. Select three objects with uneven spacing and choose **Distribute Horizontally**. Expected: the gaps between their bounding boxes become equal while the first and last objects stay put.
+9. Try **Distribute Vertically** with three objects arranged at different heights. Expected: vertical gaps become equal, with the first and last unchanged; Undo restores their previous positions.
+
+Wait for the user's report before marking this feature verified.
+
+### Deselect All editing action (2026-12-08)
+
+Added **Edit → Deselect All** and an Escape shortcut scoped to the canvas. It clears the scene selection without changing object data or the undo stack. This change has not been built or tried in the running app.
+
+**User checklist:**
+
+1. In Qt Creator, press **Ctrl+B** and report the first compiler error if it fails.
+2. Select several objects and press **Escape** while the canvas has focus. Expected: all selection highlights clear.
+3. Select several objects and choose **Edit → Deselect All**. Expected: selection clears with the same result.
+4. Press **Ctrl+Z**. Expected: it undoes the last design edit, not the selection change.
+
+Wait for the user's report before marking this feature verified.
+
+### Select All editing action (2026-12-08)
+
+Added an **Edit → Select All** command and Ctrl+A shortcut scoped to the canvas. It selects all selectable top-level design objects, including stitch-only imports. The shortcut is active while the canvas has focus so standard Ctrl+A behavior in text/property fields is not replaced. This change has not been built or checked in the running app.
+
+**User checklist:**
+
+1. In Qt Creator, press **Ctrl+B** and report the first compiler error if it fails.
+2. Draw two objects, focus the canvas, and press **Ctrl+A**. Expected: both objects are selected and the Objects list reflects the selection.
+3. Drag one selected object. Expected: both move together; press **Ctrl+Z** to restore both.
+4. Click a text/property field and press **Ctrl+A**. Expected: text in that field is selected instead of selecting canvas objects.
+
+Wait for the user's report before marking this feature verified.
+
+### Live canvas coordinate readout (2026-12-08)
+
+Added a permanent status-bar label that reports the pointer's scene X/Y coordinates to one decimal place, in canvas units. `DesignCanvas` calls a coordinate callback during pointer movement, including while panning. This is a readout only; it does not change project units or object geometry. The change has not been built or checked in the running app.
+
+**User checklist:**
+
+1. In Qt Creator, press **Ctrl+B** and report the first compiler error if it fails.
+2. Move the pointer across the canvas. Expected: the status bar's X and Y values update as it moves.
+3. Pan while holding the middle mouse button. Expected: the readout continues tracking the canvas coordinate under the pointer.
+4. Draw or move an object. Expected: the readout does not change or interfere with the operation.
+
+Wait for the user's report before marking this feature verified.
+
+### Show Grid toggle (2026-12-08)
+
+Added a **Show Grid** checkable toolbar action, on by default. Turning it off hides only the background grid; it does not change snapping, objects, or stitch previews. The setting is session-only. The change has not been built or checked in the running app.
+
+**User checklist:**
+
+1. In Qt Creator, press **Ctrl+B** and report the first compiler error if it fails.
+2. Turn **Show Grid** off. Expected: the grid disappears while shapes and stitch previews remain.
+3. Turn **Show Grid** on again. Expected: the grid returns.
+4. Hide the grid, enable **Snap to Grid**, and draw a shape. Expected: the shape still snaps to the hidden grid.
+
+Wait for the user's report before marking this feature verified.
+
+### Optional Snap to Grid (2026-12-08)
+
+Added a checkable **Snap to Grid** toolbar action, off by default. When on, rectangle/ellipse start and end points snap to multiples of the 20-scene-unit canvas grid, and mouse-dragged object groups are aligned by the first moved object's position while preserving spacing between selected objects. The setting is session-only and does not affect arrow-key nudging. This change has not been built or checked in the running app.
+
+**User checklist:**
+
+1. In Qt Creator, press **Ctrl+B** and report the first compiler error if it fails.
+2. Draw a rectangle with **Snap to Grid** off. Expected: it follows the pointer freely.
+3. Turn **Snap to Grid** on and draw a rectangle. Expected: its corners align to the visible grid; the live outline should follow the same snapped points.
+4. Select and drag one object. Expected: its position snaps to the grid on release.
+5. Select two objects and drag them together. Expected: the group snaps while the distance between the objects stays the same; Undo restores their original positions.
+6. Turn snapping off and drag again. Expected: movement is free.
+
+Wait for the user's report before marking this feature verified.
+
+### Keyboard object nudging (2026-12-07)
+
+In Select mode, arrow keys move selected movable objects by one scene unit. Holding Shift changes the step to ten units. Each key press pushes a `MoveItemsCommand` onto the shared undo stack and synchronizes the `EmbroideryObject` model. The canvas takes keyboard focus when clicked. This change has not been built or checked in the running app.
+
+**User checklist:**
+
+1. In Qt Creator, press **Ctrl+B** and report the first compiler error if it fails.
+2. Draw and select an object, then click the canvas and tap an arrow key. Expected: the object moves a small amount.
+3. Hold **Shift** and tap an arrow key. Expected: the object moves a larger amount.
+4. Press **Ctrl+Z**, then **Ctrl+Y**. Expected: the last nudge is undone and redone.
+5. Select two objects and use an arrow key. Expected: both move together and Undo restores both.
+
+Wait for the user's report before marking this feature verified.
+
+### Fit Selection canvas action (2026-12-07)
+
+Added a **Fit Selection** button. It calculates the scene bounds of all selected top-level objects and zooms/centers to those bounds using the same scale limits and margin as **Fit Design**. With no selection, it leaves the view unchanged. This change has not been built or checked in the app.
+
+**User checklist:**
+
+1. In Qt Creator, press **Ctrl+B** and report the first compiler error if it fails.
+2. Draw two shapes far apart, select one, and click **Fit Selection**. Expected: the selected shape fills the view with a margin.
+3. Select both shapes and click **Fit Selection**. Expected: both selected shapes are visible.
+4. Deselect all objects and click **Fit Selection**. Expected: the current view does not jump or zoom.
+
+Wait for the user's report before marking this feature verified.
+
+### Middle-button canvas panning (2026-12-07)
+
+Added middle-button drag panning to `DesignCanvas`: while the middle button is held, pointer movement scrolls the view and a closed-hand cursor indicates panning. Left-button selection, drawing, and object movement remain on their existing paths. This change has not been built or tried in the running app.
+
+**User checklist:**
+
+1. In Qt Creator, press **Ctrl+B** and report the first compiler error if it fails.
+2. Draw a shape and zoom in. Hold the mouse wheel button (middle button) and drag. Expected: the canvas view moves while the shape stays in place.
+3. Release the middle button, then left-click and drag the shape. Expected: object selection and movement still work normally.
+4. Switch to the Rectangle tool and pan with the middle button. Expected: panning does not create a shape.
+
+Wait for the user's report before marking this feature verified.
+
+### Husqvarna HUS stitch-only import milestone (2026-12-07)
+
+Added `HusReader` and a `.hus` option to Open Design. HUS stores commands, X movement, and Y movement in three separately compressed streams; the reader implements the format's Huffman/LZ decompression, validates stream offsets and counts, and maps stitch, jump, trim, color-change, and end commands into the common stitch-only document. The reader does not preserve jump/trim command records in saved project data, and actual HUS thread palette colors are not applied to the generic preview. The file structure and decompression were checked against the open-source PyEmbroidery references: https://github.com/EmbroidePy/pyembroidery/blob/main/pyembroidery/HusReader.py and https://github.com/EmbroidePy/pyembroidery/blob/main/pyembroidery/EmbCompress.py. This change has not been built or checked with a real HUS file.
+
+**User checklist before continuing:**
+
+1. In Qt Creator, press **Ctrl+B**. If it fails, copy the first compiler error above any final linker or Ninja failure summary.
+2. Open a valid `.HUS` file. Expected: stitch paths appear as a selectable/movable stitch-only object, and the status bar reports stitch and color-change counts.
+3. Save it as this app's `.EMB`, reopen it, and check that the preview is still visible.
+
+Wait for the user's report before declaring this milestone verified.
+
+### Husqvarna/Viking VP3 stitch-only import milestone (2026-12-07)
+
+Added `Vp3Reader`, registered it in CMake, and added a `.vp3` option to Open Design. The reader handles VP3 header fields, color blocks, thread metadata, signed short movements, long movements, and trim markers, then creates the same stitch-only canvas object as the other machine-format readers. VP3 import does not recover editable outlines, and its trim markers are not preserved in the stitch-only representation. The reader layout was checked against the open-source PyEmbroidery reader and writer: https://github.com/EmbroidePy/pyembroidery/blob/main/pyembroidery/Vp3Reader.py and https://github.com/EmbroidePy/pyembroidery/blob/main/pyembroidery/Vp3Writer.py. This change has not been built or checked using a real VP3 file.
+
+**User checklist before continuing:**
+
+1. In Qt Creator, press **Ctrl+B**. If it fails, copy the first compiler error above any final linker or Ninja failure summary.
+2. Open a valid `.VP3` file. Expected: the stitch paths appear as a selectable/movable stitch-only object, and the status bar reports stitch and color-change counts.
+3. Save the design as this app's `.EMB`, reopen it, and check that the stitch preview remains visible.
+
+Wait for the user's report before declaring this milestone verified.
+
+### Wilcom API route investigated (2026-12-07)
+
+Wilcom's official Embroidery Web API accepts native `.EMB` input and supports machine-format output such as `.DST`. Requests require an approved Developer Portal subscription plus `appId` and `appKey`; file contents are included Base64-encoded in XML sent to Wilcom's cloud. Request size is limited to under 20 MB. This can provide a cloud conversion bridge to the app's stitch-only DST importer, but does not expose Wilcom's editable object model to this application. Do not transmit user designs or add an automatic upload flow without a clear in-app opt-in. Before implementing this optional bridge, ask whether the user has an approved EWA account and wants to send files to Wilcom for conversion. Never ask the user to paste the secret app key into chat; use local environment variables or secure storage. Official references: https://wilcom.com/web-api/developers/guide and https://help.wilcom.com/portal/en/kb/wilcom-international/embroidery-web-api/ewa-product/articles/ewa-api-technical-notes.
 
 ## User's preferred collaboration and verification style
 

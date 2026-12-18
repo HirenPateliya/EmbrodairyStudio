@@ -14,15 +14,22 @@ constexpr int EmbroideryObjectJsonRole = 0x1000;
 
 QString shapeName(EmbroideryObject::ShapeType type)
 {
-    return type == EmbroideryObject::ShapeType::Ellipse
-        ? "ellipse" : "rectangle";
+    switch (type)
+    {
+    case EmbroideryObject::ShapeType::Rectangle: return "rectangle";
+    case EmbroideryObject::ShapeType::Ellipse: return "ellipse";
+    case EmbroideryObject::ShapeType::StitchOnly: return "stitchOnly";
+    }
+    return "rectangle";
 }
 
 EmbroideryObject::ShapeType shapeFromName(const QString &name)
 {
-    return name == "ellipse"
-        ? EmbroideryObject::ShapeType::Ellipse
-        : EmbroideryObject::ShapeType::Rectangle;
+    if (name == "ellipse")
+        return EmbroideryObject::ShapeType::Ellipse;
+    if (name == "stitchOnly")
+        return EmbroideryObject::ShapeType::StitchOnly;
+    return EmbroideryObject::ShapeType::Rectangle;
 }
 
 QString stitchName(EmbroideryObject::StitchType type)
@@ -98,6 +105,10 @@ QJsonObject EmbroideryObject::toJson() const
         return array;
     };
 
+    QJsonArray importedLayers;
+    for (const QVector<QLineF> &layer : importedStitchLayers)
+        importedLayers.append(toArray(layer));
+
     return {
         {"id", id}, {"name", name}, {"shapeType", shapeName(shapeType)},
         {"x", position.x()}, {"y", position.y()},
@@ -114,7 +125,8 @@ QJsonObject EmbroideryObject::toJson() const
         {"fillAngleDegrees", fillAngleDegrees},
         {"runningStitches", toArray(runningStitches)},
         {"satinStitches", toArray(satinStitches)},
-        {"fillStitches", toArray(fillStitches)}
+        {"fillStitches", toArray(fillStitches)},
+        {"importedStitchLayers", importedLayers}
     };
 }
 
@@ -173,6 +185,11 @@ EmbroideryObject EmbroideryObject::fromJson(const QJsonObject &json)
         json.value("satinStitches").toArray());
     object.fillStitches = fromArray(
         json.value("fillStitches").toArray());
+    for (const QJsonValue &layer :
+         json.value("importedStitchLayers").toArray())
+    {
+        object.importedStitchLayers.append(fromArray(layer.toArray()));
+    }
 
     // Read the earlier single-list format without losing its preview.
     const QVector<QLineF> legacyStitches = fromArray(

@@ -67,6 +67,7 @@ private:
     void createStitchSettingsPanel();
     void createObjectActions();
     void createFileActions();
+    void createEditActions();
     bool saveDesignToPath(const QString &path);
     bool confirmDiscardChanges();
     void updateWindowTitle();
